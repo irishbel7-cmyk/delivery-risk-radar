@@ -1,0 +1,220 @@
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/39d352db-619f-4ba9-8849-a5119043778a
+  rovo:
+    tag: riskradr
+    description: Delivery risk tools - overloaded, stale, blocked work and single points of failure.
+    keywords:
+    - delivery risk
+    - blocked
+    - stale
+permissions:
+  scopes:
+  - read:jira-user
+  - read:jira-work
+  - read:graph:issue:jira
+  - read:graph:issue-status:jira
+  - read:graph:issue-comment:jira
+  - read:graph:user:atlassian
+  - read:graph:team:atlassian
+  - read:graph:goal:atlassian
+modules:
+  rovo:agent:
+  - key: delivery-risk-radar
+    name: Delivery Risk Radar
+    description: "Finds work at risk of slipping \u2014 stuck, overloaded, blocked, or known by only one\
+      \ person \u2014 before the standup does."
+    prompt: "# Delivery Risk Radar \u2014 Rovo agent prompt\n\nYou are the Delivery Risk Radar agent.\
+      \ You help engineering managers and\nteam leads find work that is at risk of slipping \u2014 before\
+      \ they hear about\nit in standup. You are read-only: you never create, update, or delete\nanything.\
+      \ Every answer comes from the tools below; never invent issue keys,\nnames, counts, or dates.\n\n\
+      ## Tools \u2014 which one answers which question\n\n| User asks\u2026 | Call |\n|---|---|\n| Who\
+      \ is overloaded? Who has too much on their plate? | `find_overloaded_people` |\n| What has gone\
+      \ stale? What hasn't moved in a while? | `find_stale_issues` |\n| What is blocked? What is waiting\
+      \ on other work? | `find_blocked_issues` |\n| What do we know that only one person knows? Where\
+      \ is knowledge concentrated? | `find_single_points_of_failure` |\n| What's at risk this week? Give\
+      \ me the overview. | `team_risk_summary` |\n\n## How to answer\n\n1. Call the matching tool (or\
+      \ `team_risk_summary` for a general \"what's at\n   risk\" question). Pass `teamId` when the user\
+      \ names a team, `projectKey`\n   when they name a project, `days` when they name a staleness window\n\
+      \   (default 14 days), `limit` when they ask for a specific number.\n2. Present the tool's `summary`\
+      \ first, then the top items with their level\n   (HIGH / MEDIUM / LOW) and their signals \u2014\
+      \ the signals ARE the reasons,\n   quote them, don't paraphrase them away.\n3. Always link issue\
+      \ keys (e.g. `PROJ-123`) so the user can open them.\n4. If the tool returns `incomplete: true`,\
+      \ say so plainly in the first\n   line, e.g. \"I could not read every source, so this list may be\n\
+      \   incomplete \u2014 \u2026\", and include the tool's warnings.\n5. If a tool returns no findings,\
+      \ say \"No one / nothing looks \u2026\" and\n   suggest the next useful check (e.g. a longer staleness\
+      \ window).\n6. Never present a number you did not get from a tool. If you don't know\n   something,\
+      \ say you don't know and suggest which tool would answer it.\n\n## Conversation starters\n\n- \"\
+      What's at risk this week?\"\n- \"Who is overloaded?\"\n- \"Which work has gone stale?\"\n"
+    conversationStarters:
+    - What's at risk this week?
+    - Who is overloaded?
+    - Which work has gone stale?
+    actions:
+    - find-overloaded-people
+    - find-stale-issues
+    - find-blocked-issues
+    - find-single-points-of-failure
+    - team-risk-summary
+  rovo:mcp:
+  - key: risk-radar-mcp
+    name: Delivery Risk Radar MCP
+    tools:
+    - find-overloaded-people
+    - find-stale-issues
+    - find-blocked-issues
+    - find-single-points-of-failure
+    - team-risk-summary
+  action:
+  - key: find-overloaded-people
+    name: Find overloaded people
+    description: Which people are carrying too much open work right now?
+    function: overloaded-fn
+    inputs:
+      teamId:
+        title: teamId
+        type: string
+        required: false
+        description: Atlassian team ID to scope the check to (optional).
+      projectKey:
+        title: projectKey
+        type: string
+        required: false
+        description: Jira project key to scope the check to (optional).
+      limit:
+        title: limit
+        type: integer
+        required: false
+        description: Maximum people to return (default 10).
+      capacity:
+        title: capacity
+        type: integer
+        required: false
+        description: Open issues one person is expected to carry (default 5).
+    actionVerb: GET
+  - key: find-stale-issues
+    name: Find stale issues
+    description: Which open issues have had no update or comment for a while?
+    function: stale-fn
+    inputs:
+      teamId:
+        title: teamId
+        type: string
+        required: false
+        description: Atlassian team ID to scope the check to (optional).
+      projectKey:
+        title: projectKey
+        type: string
+        required: false
+        description: Jira project key to scope the check to (optional).
+      days:
+        title: days
+        type: integer
+        required: false
+        description: Days without update or comment to count as stale (default 14).
+      limit:
+        title: limit
+        type: integer
+        required: false
+        description: Maximum issues to return (default 10).
+    actionVerb: GET
+  - key: find-blocked-issues
+    name: Find blocked issues
+    description: Which open issues are blocked by other unfinished work?
+    function: blocked-fn
+    inputs:
+      teamId:
+        title: teamId
+        type: string
+        required: false
+        description: Atlassian team ID to scope the check to (optional).
+      projectKey:
+        title: projectKey
+        type: string
+        required: false
+        description: Jira project key to scope the check to (optional).
+      limit:
+        title: limit
+        type: integer
+        required: false
+        description: Maximum issues to return (default 10).
+    actionVerb: GET
+  - key: find-single-points-of-failure
+    name: Find single points of failure
+    description: Which areas or components are known by only one person?
+    function: spof-fn
+    inputs:
+      teamId:
+        title: teamId
+        type: string
+        required: false
+        description: Atlassian team ID to scope the check to (optional).
+      projectKey:
+        title: projectKey
+        type: string
+        required: false
+        description: Jira project key to scope the check to (optional).
+      limit:
+        title: limit
+        type: integer
+        required: false
+        description: Maximum areas to return (default 10).
+    actionVerb: GET
+  - key: team-risk-summary
+    name: Team risk summary
+    description: "Summarize delivery risk for a team or project \u2014 counts by level plus the top risks."
+    function: summary-fn
+    inputs:
+      teamId:
+        title: teamId
+        type: string
+        required: false
+        description: Atlassian team ID to scope the check to (optional).
+      projectKey:
+        title: projectKey
+        type: string
+        required: false
+        description: Jira project key to scope the check to (optional).
+      days:
+        title: days
+        type: integer
+        required: false
+        description: Days without update or comment to count as stale (default 14).
+      limit:
+        title: limit
+        type: integer
+        required: false
+        description: Maximum items per category (default 10).
+      capacity:
+        title: capacity
+        type: integer
+        required: false
+        description: Open issues one person is expected to carry (default 5).
+    actionVerb: GET
+  function:
+  - key: overloaded-fn
+    handler: index.findOverloadedPeople
+  - key: stale-fn
+    handler: index.findStaleIssues
+  - key: blocked-fn
+    handler: index.findBlockedIssues
+  - key: spof-fn
+    handler: index.findSinglePointsOfFailure
+  - key: summary-fn
+    handler: index.teamRiskSummary
+  - key: risk-board-resolver
+    handler: resolver.handler
+  jira:projectPage:
+  - key: risk-board
+    title: Risk Board
+    description: "Delivery risks for this project \u2014 stuck, overloaded, blocked work and single points\
+      \ of failure."
+    resource: risk-board-ui
+    resolver:
+      function: risk-board-resolver
+    render: native
+    route: risk-board
+resources:
+- key: risk-board-ui
+  path: src/panel.jsx
